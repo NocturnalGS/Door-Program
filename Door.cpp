@@ -15,6 +15,7 @@
 #include <functional>
 #include <cstdio>
 #include "CsvUtils.h"
+#include "Utility.h"
 
 bool Door::Create(const CsvRow& row, size_t row_index, std::vector<CsvError>& errors)
 {
@@ -69,6 +70,11 @@ bool Door::Create(const CsvRow& row, size_t row_index, std::vector<CsvError>& er
     ReadOrientation(row, dimensions.panel.orientation);
     ReadPanel(row, dimensions.panel.panelType);
 
+    ReadDouble(row, "Hardwood Cost", costs.hardwoodCost);
+    ReadDouble(row, "Panel Cost", costs.panelCost);
+    ReadDouble(row, "Assembly Cost", costs.assemblyCost);
+    ReadDouble(row, "Finishing Cost", costs.finishingCost);
+
     return true;
 }
 
@@ -119,6 +125,7 @@ bool Door::ValidatePanel(double& outWidth, double& outHeight) const
     }
     return true;
 }
+
 bool Door::ValidateShakerParts(std::string& error) const
 {
     if (construction == Construction::Shaker)
@@ -172,6 +179,59 @@ bool Door::ValidateShakerParts(std::string& error) const
     return true;
 }
 
+double Door::CalculateHardwoodCost() const
+{
+    if (construction != Construction::Slab)
+    {
+        double bottomRailArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::BOTTOM_RAIL, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::BOTTOM_RAIL, construction) / 12.0);
+        double topRailArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::TOP_RAIL, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::TOP_RAIL, construction) / 12.0);
+        double leftStileArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::LEFT_STILE, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::LEFT_STILE, construction) / 12.0);
+        double rightStileArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::RIGHT_STILE, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::RIGHT_STILE, construction) / 12.0);
+        double midRailArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::MID_RAIL, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::MID_RAIL, construction) / 12.0) * dimensions.shakerparts.mid_rail_count;
+        double midStileArea = (dimensions.shakerparts.GetCutLength(construction, ShakerPart::MID_STILE, dimensions.GetOversizedWidth(), dimensions.GetOversizedHeight()) / 12.0) * (dimensions.shakerparts.GetPartWidth(ShakerPart::MID_STILE, construction) / 12.0) * dimensions.shakerparts.mid_stile_count;
+        double sumSquare = bottomRailArea + topRailArea + leftStileArea + rightStileArea + midRailArea + midStileArea;
+        return sumSquare * costs.hardwoodCost;
+    }
+    return 0.0;
+}
+
+double Door::CalculatePanelCost() const
+{
+    double doorwidth = getFinishedWidth() + getOversizeWidth();
+    double doorheight = getFinishedHeight() + getOversizeHeight();
+    double panelwidth = dimensions.panel.GetPanelWidth(construction, dimensions.shakerparts, doorwidth, doorheight) / 12.0;
+    double panelheight = dimensions.panel.GetPanelHeight(construction, dimensions.shakerparts, doorwidth, doorheight) / 12.0;
+    double panelArea = panelwidth * panelheight;
+    int panelCount = dimensions.panel.GetPanelCount(construction, dimensions.shakerparts);
+    double sumSquare = panelArea * panelCount;
+    return sumSquare * costs.panelCost;
+}
+
+double Door::CalculateAssemblyCost() const
+{
+    double doorPerimeter = (dimensions.GetOversizedWidth() / 12.0) * 2.0 + (dimensions.GetOversizedHeight() / 12.0) * 2.0;
+    return doorPerimeter + costs.assemblyCost;
+}
+
+double Door::CalculateFinishingCost() const
+{
+    double doorArea = (dimensions.GetOversizedWidth() / 12.0) * (dimensions.GetOversizedHeight() / 12.0);
+    return doorArea * costs.finishingCost;
+}
+
+void Door::PrintCost() const
+{
+    double hardwoodcost = CalculateHardwoodCost();
+    double panelcost = CalculatePanelCost();
+    double assemblycost = CalculateAssemblyCost();
+    double finishingcost = CalculateFinishingCost();
+    std::cout << "Hardwood Cost " << FormatPrice(hardwoodcost) << " \n"
+        << "Panel Cost " << FormatPrice(panelcost) << " \n"
+        << "Assembly Cost " << FormatPrice(assemblycost) << " \n"
+        << "Finishing Cost " << FormatPrice(finishingcost) << " \n"
+        << "Total Cost " << FormatPrice(hardwoodcost + panelcost + assemblycost + finishingcost) << "\n" << std::endl;
+}
+
 void Door::Print() const
 {
     int denom = 32;
@@ -183,11 +243,11 @@ void Door::Print() const
         << getNotesString() << "\n"
         << getQuantityString() << "\n"
         << getFinishedWidth() << "\n"
-        << getFinishedHeight() << "\n"
-        << getLeftStileWidthString(denom) << " " << getLeftStileLengthString(denom) << "\n"
-        << getRightStileWidthString(denom) << " " << getRightStileLengthString(denom) << "\n"
-        << getTopRailWidthString(denom) << " " << getTopRailLengthString(denom) << "\n"
-        << getBottomRailWidthString(denom) << " " << getBottomRailLengthString(denom) << "\n";
+        << getFinishedHeight() << "\n";
+        //<< getLeftStileWidthString(denom) << " " << getLeftStileLengthString(denom) << "\n"
+        //<< getRightStileWidthString(denom) << " " << getRightStileLengthString(denom) << "\n"
+        //<< getTopRailWidthString(denom) << " " << getTopRailLengthString(denom) << "\n"
+        //<< getBottomRailWidthString(denom) << " " << getBottomRailLengthString(denom) << "\n";
     if (getMidRailcount() > 0)
         std::cout << getMidRailWidthString(denom) << " " << getMidRailLengthString(denom) << " Rail count: " << getMidRailcount() << "\n";
     if (getMidStilecount() > 0)
@@ -195,7 +255,7 @@ void Door::Print() const
 
     std::cout << getPanelWidthString(denom) << "\n"
     << getPanelHeightString(denom) << "\n"
-    << "Panel Count: " << getPanelcount() << "\n" << std::endl;
+    << "Panel Count: " << getPanelcount() << std::endl;
 }
 
 void Door::AppendTigerStopCuts(std::vector<TigerStopItem>& cutlist) const
@@ -732,6 +792,295 @@ tfoot { display: table-footer-group; }
     doc.WriteToFile(file);
 }
 
+void DoorList::WriteCostHTMLReport(const char* jobname) const
+{
+    constexpr int denom = 32;
+    std::string title = std::string(jobname) + " Door Cost Report";
+    std::string file = "Door Cost Report.html";
+    Html::HtmlDocument doc(title);
+
+
+    doc.AddStyle(R"(
+
+/* =====================
+   NORMAL LAYOUT
+===================== */
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 0px;
+}
+.door-row {
+    display: flex;
+    width: 100%;
+    gap: 1px;
+    align-items: center;
+    margin-bottom: 0px;
+}
+
+.door-data { 
+    flex: 0 0 80%;
+    gap: 1px;
+ }
+
+.door-drawing {
+    flex: 0 0 20%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+}
+
+
+.door-drawing svg {
+    width: 98%;
+    height: auto;
+    max-height: 1.1in;   /* tune to taste */
+    display: block;
+}
+
+.door-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1px;
+    display: block;
+}
+
+table {
+    border-collapse: collapse;  
+}
+.door-block {
+    border: 1px solid #000;
+    background-color: #ffffff;
+    margin-bottom: 0px;
+    padding: 0px;
+    border-radius: 3px;
+}
+
+.door-block {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+h1,h2,h3,h4,h5,h6 {
+    white-space: pre; 
+    margin: 0;
+}
+
+p {
+    margin: 0;
+}
+td {
+    padding: 0;
+    margin: 0;
+    white-space: pre;   /* VERY IMPORTANT */
+}
+
+/* =====================
+   PAGE + PRINT CONTROL
+===================== */
+
+@page {
+    size: Letter;
+    margin: 0.375in;
+}
+
+thead { display: table-header-group; }
+tfoot { display: table-footer-group; }
+
+
+.header-space,
+.footer-space {
+    height: 0.1in;        /* adjust to taste */
+}
+
+/* ===== FIXED PRINT HEADER ===== */
+.page-header {
+    position: fixed;
+    top: 0.1in;
+    margin: 0 auto;
+
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    padding: 4px 0;
+}
+
+/* Optional footer (if you want later)
+.page-footer {
+    position: fixed;
+    bottom: 0.25in;
+    left: 0.25in;
+    right: 0.25in;
+}
+*/
+
+/* screen preview nice */
+@media screen {
+    body { background:#ccc; }
+
+    .page {
+        width: 8.5in;
+        margin: 0 auto;
+        background: white;
+        box-shadow: 0 0 5px rgba(0,0,0,0.4);
+    }
+}
+.door-block {
+   break-inside: avoid;
+   page-break-inside: avoid;
+}
+
+)");
+
+
+    doc.AddRawHtml(R"(
+<table class="page-table">
+
+<thead>
+<tr><td>
+    <div class="header-space"></div>
+</td></tr>
+</thead>
+
+<tbody>
+<tr><td>
+)");
+
+
+    doc.BeginGrid("door-grid");
+
+    Html::HtmlTable totalcosttable;
+    totalcosttable.AddColumn({ "Grand Total Cost", "100.0%" });
+    double grandtotal = CalculateTotalcost();
+    const std::string grandtotalstr = FormatPrice(grandtotal);
+    totalcosttable.AddRow({ grandtotalstr });
+
+    doc.AddTable(totalcosttable);
+
+    for (const auto& door : m_doors)
+    {
+        doc.AddRawHtml("<div class='door-block'>");
+        doc.AddRawHtml("<div class='door-row'>");
+        doc.AddRawHtml("<div class='door-data'>");
+
+        unsigned int quantity = door.getQuantity();
+        std::string spacer = "  |  ";
+
+        std::string header = std::string(door.getConstructionString()) + " " + std::string(door.getTypeString()) + " " + door.getNameString() + spacer + door.getLabelString() + spacer + door.getGrainOrientationString() +
+            "\n" + door.getMaterialString() + spacer + door.getQuantityString();
+        if (door.hasBoneDetail())
+            header += spacer + door.getBoneDetailString(denom);
+        if (door.hasNotes())
+            header += spacer + std::string(door.getNotes());
+        doc.AddHeading(header, 3);
+
+
+        std::string finishedwidth = door.getFinishedWidthString(denom);
+        std::string cutwidth = door.getCutWidthString(denom) + "\n" + door.getOversizeWidthString(denom);
+        std::string finishedheight = door.getFinishedHeightString(denom);
+        std::string cutheight = door.getCutHeightString(denom) + "\n" + door.getOversizeHeightString(denom);
+        std::string panelwidth = door.getPanelWidthString(denom);
+        std::string panelheight = door.getPanelHeightString(denom);
+        Html::HtmlTable maintable;
+
+        maintable.AddColumn({ "", "50%" });
+        maintable.AddColumn({ "", "50%" });
+
+        maintable.AddRow({ finishedwidth, cutwidth });
+        maintable.AddRow({ finishedheight, cutheight });
+
+        Html::HtmlTable costTable;
+        costTable.AddColumn({ "Hardwood Cost", "20.0 % "});
+        costTable.AddColumn({ "Panel Cost", "20.0%" });
+        costTable.AddColumn({ "Assembly Cost", "20.0%" });
+        costTable.AddColumn({ "Finishing Cost", "20.0%" });
+        costTable.AddColumn({ "Total Cost", "20.0%" });
+
+        double hardwoodcost = door.CalculateHardwoodCost();
+        double panelcost = door.CalculatePanelCost();
+        double assemblycost = door.CalculateAssemblyCost();
+        double finishingcost = door.CalculateFinishingCost();
+        double totalCost = (hardwoodcost + panelcost + assemblycost + finishingcost) * door.getQuantity();
+        const std::string hardwoodcoststr = FormatPrice(hardwoodcost);
+        const std::string panelcoststr = FormatPrice(panelcost);
+        const std::string assemblycoststr = FormatPrice(assemblycost);
+        const std::string finishingcoststr = FormatPrice(finishingcost);
+        const std::string totalCoststr = FormatPrice(totalCost);
+
+        costTable.AddRow({ hardwoodcoststr,
+            panelcoststr,
+            assemblycoststr,
+            finishingcoststr,
+            totalCoststr });
+
+
+        doc.AddTable(maintable);
+        doc.AddTable(costTable);
+        doc.AddRawHtml("</div>");
+
+        doc.AddRawHtml("<div class='door-drawing'>");
+        Html::Svg::DoorDiagram diagram;
+
+        Html::Svg::DoorStyle style = Html::Svg::DoorStyle::Slab;
+        if (door.getConstruction() == Construction::Shaker)
+            style = Html::Svg::DoorStyle::Shaker;
+        if (door.getConstruction() == Construction::SmallShaker)
+            style = Html::Svg::DoorStyle::Shaker;
+        if (door.getConstruction() == Construction::ShakerMitered)
+            style = Html::Svg::DoorStyle::ShakerMitered;
+        //style = Html::Svg::DoorStyle::ShakerMitered;
+        double railadjustment = door.getOversizeHeight() / 2.0;
+        double stileadjustment = door.getOversizeWidth() / 2.0;
+
+        diagram
+            .SetSize(50, 50)             // CSS size
+            .SetViewBox(0, 0, door.getFinishedWidth(), door.getFinishedHeight())     // logical drawing space
+            .SetDoorStyle(style)
+            .SetLeftStileWidth(door.GetShakerPartWidth(ShakerPart::LEFT_STILE) - stileadjustment)
+            .SetRightStileWidth(door.GetShakerPartWidth(ShakerPart::RIGHT_STILE) - stileadjustment)
+            .SetTopRailWidth(door.GetShakerPartWidth(ShakerPart::TOP_RAIL) - railadjustment)
+            .SetBottomRailWidth(door.GetShakerPartWidth(ShakerPart::BOTTOM_RAIL) - railadjustment)
+            .SetMidWidth(door.GetShakerPartWidth(ShakerPart::MID_RAIL))
+            .SetMidRail(door.getMidRailcount())
+            .SetMidStile(door.getMidStilecount())
+            .SetBoneDetail(door.GetBoneDetail())
+            .SetStrokeWidth(0.1)
+            .SetLabel(door.getsvgLabel());
+
+        doc.AddRawHtml(diagram.ToHtml()); // or Slab / Mitered
+        doc.AddRawHtml("</div>");
+        doc.AddRawHtml("</div>");
+        doc.AddRawHtml("</div>");
+    }
+
+
+    doc.EndGrid();
+
+    doc.AddRawHtml(R"( 
+</td></tr>
+</tbody>
+</table>
+)");
+
+    auto now = std::chrono::system_clock::now();
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+
+    std::tm tm{};
+    localtime_s(&tm, &t);   // <-- safe MSVC version
+
+    std::ostringstream hdr;
+    hdr << "<div class='page-header'>Job: "
+        << jobname
+        << " &nbsp;&nbsp; | &nbsp;&nbsp; Date: "
+        << std::put_time(&tm, "%m-%d-%Y")
+        << "</div>";
+
+    doc.AddRawHtml(hdr.str());
+
+
+    doc.WriteToFile(file);
+}
+
 void DoorList::WritePanelCsvs(const std::string& jobname) const
 {
     using CsvBuffers = std::map<std::filesystem::path, std::ostringstream>;
@@ -856,6 +1205,44 @@ void DoorList::WritePanelCsvs(const std::string& jobname) const
         std::ofstream out(filepath);
         out << buffer.str();
     }
+}
+
+void DoorList::WriteCostCsv(const std::string& jobname) const
+{
+    std::ostringstream filename;
+    std::filesystem::path filePath = "Door Costs.csv";
+
+    for (const auto& door : m_doors)
+    {
+        double hardwoodcost = door.CalculateHardwoodCost();
+        double panelcost = door.CalculatePanelCost();
+        double assemblycost = door.CalculateAssemblyCost();
+        double finishingcost = door.CalculateFinishingCost();
+        double totalCost = (hardwoodcost + panelcost + assemblycost + finishingcost) * door.getQuantity();
+        const std::string hardwoodcoststr = FormatPrice(hardwoodcost);
+        const std::string panelcoststr = FormatPrice(panelcost);
+        const std::string assemblycoststr = FormatPrice(assemblycost);
+        const std::string finishingcoststr = FormatPrice(finishingcost);
+        const std::string totalCoststr = FormatPrice(totalCost);
+
+        if (filename.tellp() == 0)
+        {
+            filename << "Name,Label,Qty,Width,Height,Construction,Hardwood Cost,Panel Cost,Assembly Cost,Finishing Cost,Total Cost,\n";
+        }
+        filename << door.getPanelName() << ","
+            << door.getPanelLabel() << ","
+            << door.getPanelQuantity() << ","
+            << FormatTrimmed(door.getFinishedWidth()) << ","
+            << FormatTrimmed(door.getFinishedHeight()) << ","
+            << door.getConstructionString() << ","
+            << hardwoodcoststr << ","
+            << panelcoststr << ","
+            << assemblycoststr << ","
+            << finishingcoststr << ","
+            << totalCoststr << "\n";
+    }
+    std::ofstream out(filePath);
+    out << filename.str();
 }
 
 
@@ -1098,7 +1485,11 @@ DoorList::DoorList(CsvTable doorsTable)
 void DoorList::Print()
 {
     for (const auto& door : m_doors)
+    {
         door.Print();
+        door.PrintCost();
+    }
+
 }
 
 void DoorList::makeUniqueLabels()
@@ -1147,6 +1538,21 @@ void DoorList::makeUniqueLabels()
                 base.c_str());
         }
     }
+}
+
+double DoorList::CalculateTotalcost() const
+{
+    double sum = 0.0;
+    for (auto& d : m_doors)
+    {
+        double hardwoodcost = d.CalculateHardwoodCost();
+        double panelcost = d.CalculatePanelCost();
+        double assemblycost = d.CalculateAssemblyCost();
+        double finishingcost = d.CalculateFinishingCost();
+        double total = (hardwoodcost + panelcost + assemblycost + finishingcost) * d.getQuantity();
+        sum += total;
+    }
+    return sum;
 }
 
 void DoorList::OverSize_SanityCheck()

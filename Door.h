@@ -307,6 +307,14 @@ struct Dimensions
 	double GetFinishedHeight() const { return finishedHeight; }
 };
 
+struct Costs
+{
+	double hardwoodCost;
+	double panelCost;
+	double assemblyCost;
+	double finishingCost;
+};
+
 class Door
 {
 	char roomname[MAXTEXTSIZE] = {};
@@ -314,6 +322,7 @@ class Door
 	char label[MAXTEXTSIZE] = {};
 	char material[MAXTEXTSIZE] = {};
 	char notes[MAXTEXTSIZE] = {};
+	Costs costs;
 	Dimensions dimensions = {};
 	unsigned int quantity = 0;
 	Construction construction = {};
@@ -648,6 +657,12 @@ public:
 	{
 		return dimensions.finishedWidth * 2.0 + dimensions.finishedHeight * 2;
 	}
+	double CalculateHardwoodCost() const;
+	double CalculatePanelCost() const;
+	double CalculateAssemblyCost() const;
+	double CalculateFinishingCost() const;
+	void PrintCost() const;
+
 private:
 	inline bool ReadFaceType(const CsvRow& row, FaceType& out)
 	{
@@ -737,12 +752,15 @@ class DoorList
 public:
 	DoorList(CsvTable doorsTable);
 	void WriteHTMLReport(const char* folder) const;
+	void WriteCostHTMLReport(const char* folder) const;
 	void WriteTigerStopCsvs(const std::string& jobname) const;
 	void WriteShakerLabelCsv(const std::string& jobname) const;
 	void WriteSlabLabelCsv(const std::string& jobname) const;
 	void WritePanelCsvs(const std::string& jobname) const;
+	void WriteCostCsv(const std::string& jobname) const;
 	void Print();
 	void OverSize_SanityCheck();
+	double CalculateTotalcost() const;
 	bool HasShaker()
 	{
 		if (containsShaker() || containsSmallShaker())

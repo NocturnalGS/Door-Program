@@ -21,6 +21,8 @@ int main()
     CsvTable doortable = CsvReader::Read(csvPath);
     DoorList doorlist(doortable);
     doorlist.WriteHTMLReport(jobName.c_str());
+    doorlist.WriteCostHTMLReport(jobName.c_str());
+
     if (doorlist.HasShaker())
     {
         doorlist.WriteTigerStopCsvs(jobName);
@@ -28,6 +30,7 @@ int main()
     }
     doorlist.WriteSlabLabelCsv(jobName);
     doorlist.WritePanelCsvs(jobName);
+    doorlist.WriteCostCsv(jobName);
     //doorlist.Print();
     doorlist.OverSize_SanityCheck();
     
