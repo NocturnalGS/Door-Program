@@ -1231,7 +1231,7 @@ void DoorList::WriteCostCsv(const std::string& jobname) const
         }
         filename << door.getPanelName() << ","
             << door.getPanelLabel() << ","
-            << door.getPanelQuantity() << ","
+            << door.getQuantityString() << ","
             << FormatTrimmed(door.getFinishedWidth()) << ","
             << FormatTrimmed(door.getFinishedHeight()) << ","
             << door.getConstructionString() << ","
